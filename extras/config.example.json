@@ -1,0 +1,16 @@
+{
+  "notion": {
+    "enabled": false,
+    "token_env": "NOTION_TOKEN",
+    "data_source_id": "<YOUR_DATA_SOURCE_ID>",
+    "title_property": "<YOUR_TITLE_PROPERTY>",
+    "done_property": "<YOUR_CHECKBOX_PROPERTY>",
+    "direction": "import"
+  },
+  "whoop": {
+    "enabled": false,
+    "access_token_env": "WHOOP_ACCESS_TOKEN",
+    "metric": "<YOUR_METRIC>",
+    "output": "health.local.json"
+  }
+}

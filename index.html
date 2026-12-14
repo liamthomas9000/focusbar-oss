@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'">
+<title>FocusBar</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#fafaf7;font:14px -apple-system,sans-serif;user-select:none;color-scheme:dark}
+main{height:100vh;padding:14px 12px;display:flex;flex-direction:column;gap:14px;background:#15191ecc;border-radius:14px}
+header,form,li{display:flex;align-items:center;gap:6px}
+header{font-weight:600;letter-spacing:-.3px;font-size:17px}
+button,input{font:inherit;color:inherit;min-width:0;background:transparent;border:0;border-radius:6px;padding:5px}
+button{cursor:pointer}
+button:hover,form{background:#ffffff14;border-radius:8px}
+#grip{cursor:grab;color:#98a1aa}
+#hide{margin-left:auto}
+#add{background:#bef2cc;color:#163924;width:26px;flex:none}
+form{padding:3px}
+input{flex:1}
+small{color:#bef2cc;font-weight:600;font-variant-numeric:tabular-nums}
+progress{display:block;width:100%;height:6px;accent-color:#bef2cc;margin-top:6px}
+ul{list-style:none;padding:0;margin:0;overflow:auto}
+li{border-bottom:1px solid #ffffff14;padding:6px 0;gap:0}
+.task{flex:1;display:flex;gap:7px;line-height:1.4;text-align:left;overflow-wrap:anywhere}
+.task:before{content:"";flex:none;width:13px;height:13px;border:1px solid #adb6bc;border-radius:50%;margin-top:2px}
+.task[aria-pressed=true]{color:#a5afb6;text-decoration:line-through}
+.task[aria-pressed=true]:before{background:#bef2cc;box-shadow:inset 0 0 0 3px #25342e}
+.remove{color:#a5afb6}
+#pill{display:none;background:#203129;color:#bef2cc;width:100%;height:100vh;border-radius:9px;padding:0}
+.tucked main{display:none}
+.tucked #pill{display:block}
+</style>
+<body>
+<button id="pill" aria-label="Show FocusBar">••</button>
+<main>
+<header><span id="grip" title="Drag to dock">⠿</span>FocusBar<button id="hide" aria-label="Tuck away">↔</button></header>
+<div><small id="count" role="status">Loading tasks…</small><progress id="meter" value="0" max="1"></progress></div>
+<form><input aria-label="New task" placeholder="Add a task" maxlength="200" required><button id="add" aria-label="Add task">+</button></form>
+<ul></ul>
+</main>
+<script>
+const find = selector => document.querySelector(selector);
+const send = (action, value = '') => window.webkit.messageHandlers.bar.postMessage({action, value});
+window.setOpen = open => document.body.classList.toggle('tucked', !open);
+find('#pill').onclick = find('#hide').onclick = () => send('tuck');
+find('#grip').onmousedown = event => { if (event.button === 0) send('drag'); };
+let pending = null;
+find('form').onsubmit = event => {
+  event.preventDefault();
+  const field = find('input');
+  if (pending !== null || !field.value.trim()) return;
+  pending = field.value;
+  find('#add').disabled = true;
+  send('add', pending.trim());
+};
+function render(payload, action, failure) {
+  if (action === 'add') {
+    const field = find('input');
+    if (payload && field.value === pending) field.value = '';
+    pending = null;
+    find('#add').disabled = false;
+  }
+  const count = find('#count');
+  if (!payload) {
+    count.textContent = failure === 'invalid'
+      ? 'Fix invalid tasks.json, then retry.'
+      : 'Check folder permissions and free space, then retry.';
+    return;
+  }
+  const tasks = JSON.parse(payload);
+  const done = tasks.filter(row => row.done).length;
+  count.textContent = tasks.length ? done + ' of ' + tasks.length + ' complete' : 'Ready for a new task';
+  find('#meter').max = tasks.length || 1;
+  find('#meter').value = done;
+  const list = find('ul');
+  list.replaceChildren();
+  for (const row of tasks) {
+    const item = document.createElement('li');
+    const task = document.createElement('button');
+    task.className = 'task';
+    task.textContent = row.title;
+    task.setAttribute('aria-pressed', row.done);
+    task.onclick = () => send('toggle', row.id);
+    const remove = document.createElement('button');
+    remove.className = 'remove';
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', 'Remove ' + row.title);
+    remove.onclick = () => send('remove', row.id);
+    item.append(task, remove);
+    list.append(item);
+  }
+}
+</script>
+</body>
+</html>
