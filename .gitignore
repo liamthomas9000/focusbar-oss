@@ -10,3 +10,11 @@ prefs.json
 com.focusbar.app.plist
 *.pem
 *.key
+__pycache__/
+*.pyc
+whoop.json
+health.json
+ticks.json
+sync.json
+steps.txt
+com.focusbar.whoop.plist

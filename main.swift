@@ -6,7 +6,6 @@ let openWidth: CGFloat = 200
 let pillW: CGFloat = 18, pillH: CGFloat = 84
 
 let dataDir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/focusbar")
-let prefsFile = dataDir.appendingPathComponent("prefs.json")
 
 final class Panel: NSPanel {
     override var canBecomeKey: Bool { true }
@@ -14,6 +13,7 @@ final class Panel: NSPanel {
 }
 
 final class FirstClickWeb: WKWebView {
+    override var needsPanelToBecomeKey: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
@@ -65,25 +65,45 @@ struct TaskRow: Codable {
     let id: UUID
     let title: String
     var done: Bool
+    var section: String?
+    var done_when: String?
+    var done_day: String?
+    var notion_id: UUID?
+    var notion_source: UUID?
+    var pending: Bool?
 
-    init(_ title: String) {
+    init(_ title: String, _ detail: String? = nil, section: String = "quick") {
         id = UUID()
         self.title = title
+        self.section = section
+        done_when = detail
         done = false
     }
 }
 
+enum TaskError: Error { case prioritiesFull }
+
 struct TaskStore {
     let url: URL
+    var directory: URL { url.deletingLastPathComponent() }
+    func file(_ name: String) -> URL { directory.appendingPathComponent(name) }
 
     func load() throws -> [TaskRow] {
         try PrivateJSON.prepare(url)
         do {
-            return try JSONDecoder().decode([TaskRow].self, from: Data(contentsOf: url))
+            let rows = try JSONDecoder().decode([TaskRow].self, from: Data(contentsOf: url))
+            guard Set(rows.map(\.id)).count == rows.count,
+                  rows.allSatisfy({ ["big3", "quick"].contains($0.section ?? "quick") }) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Invalid task list"))
+            }
+            return rows
         } catch CocoaError.fileReadNoSuchFile {
-            let rows = ["Welcome to FocusBar! Click to check off",
-                        "Add one thing you want to finish",
-                        "Try the arrow to tuck the bar away"].map(TaskRow.init)
+            let rows = [
+                TaskRow("Plan the week", "Three priorities are on the calendar.", section: "big3"),
+                TaskRow("Finish the draft", "The last section is written.", section: "big3"),
+                TaskRow("Read a chapter", "One idea is in your notes.", section: "big3"),
+                TaskRow("Reply to a message"), TaskRow("Water the plants"), TaskRow("Pick up groceries")
+            ]
             try PrivateJSON.save(encode(rows), to: url, createOnly: true)
             return rows
         }
@@ -95,18 +115,121 @@ struct TaskStore {
         return try encoder.encode(rows)
     }
 
-    func update(action: String, value: String) throws -> Data {
-        var rows = try load()
-        let title = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        if action == "add", !title.isEmpty {
-            rows.append(TaskRow(title))
-        } else if let index = rows.firstIndex(where: { $0.id.uuidString == value }) {
-            if action == "toggle" { rows[index].done.toggle() }
-            if action == "remove" { rows.remove(at: index) }
+    private func healthPlan() throws -> [String: Any] {
+        let path = file("health.json")
+        try PrivateJSON.prepare(path)
+        if !FileManager.default.fileExists(atPath: path.path) {
+            let plan: [String: Any] = [
+                "steps": ["target": 8000, "floor": 5000],
+                "sleep_plan": [["from": "2000-01-01", "bed": "23:00", "wake": "07:00"]],
+                "coffee": ["cutoff_hours_before_bed": 8],
+                "timeline": [
+                    ["id": "water", "label": "Drink water", "at": "wake+15"],
+                    ["id": "stretch", "label": "Stretch", "at": "10:00"],
+                    ["id": "walk", "label": "Take a walk", "at": "12:30"],
+                    ["id": "break", "label": "Screen break", "at": "16:00"],
+                    ["id": "unwind", "label": "Wind down", "at": "bed-30"]
+                ]
+            ]
+            try PrivateJSON.save(JSONSerialization.data(withJSONObject: plan, options: [.prettyPrinted, .sortedKeys]),
+                                 to: path, createOnly: true)
         }
-        let data = try encode(rows)
-        if action != "read" { try PrivateJSON.save(data, to: url) }
-        return data
+        guard let plan = readJSON(path) as? [String: Any], let items = plan["timeline"] as? [[String: Any]],
+              items.allSatisfy({ $0["label"] is String && $0["at"] is String }) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Invalid health plan"))
+        }
+        return plan
+    }
+
+    // Share a stable lock with Notion across atomic file replacements. Never hold it over HTTP.
+    func update(action: String, value: String = "", section: String = "quick",
+                detail: String = "", day: String = "", checked: Bool = false) throws -> Data {
+        try PrivateJSON.prepare(url)
+        let fd = open(directory.path, O_RDONLY | O_NOFOLLOW)
+        guard fd >= 0 else { throw CocoaError(.fileWriteNoPermission) }
+        defer { close(fd) }
+        guard flock(fd, LOCK_EX) == 0 else { throw CocoaError(.fileWriteNoPermission) }
+
+        var rows = try load()
+        var health = try healthPlan()
+        var timeline = health["timeline"] as! [[String: Any]]
+        let marks = file("ticks.json")
+        try PrivateJSON.prepare(marks)
+        var ticks: [String: [String: String]] = [:]
+        if FileManager.default.fileExists(atPath: marks.path) {
+            ticks = try JSONDecoder().decode([String: [String: String]].self, from: Data(contentsOf: marks))
+        }
+        let title = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let now = ISO8601DateFormatter().string(from: Date())
+        if action != "read" {
+            if section == "health" {
+                if action == "tick" {
+                    guard timeline.contains(where: { $0["id"] as? String == value }),
+                          day.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil else {
+                        throw CocoaError(.fileWriteUnknown)
+                    }
+                    ticks[day, default: [:]][value] = checked ? now : nil
+                    let keep = ticks.keys.sorted().suffix(21)
+                    ticks = ticks.filter { keep.contains($0.key) }
+                    try PrivateJSON.save(JSONEncoder().encode(ticks), to: marks)
+                } else {
+                    if action == "add", !title.isEmpty,
+                       detail.range(of: #"^([01]\d|2[0-3]):[0-5]\d$"#, options: .regularExpression) != nil {
+                        timeline.append(["id": UUID().uuidString, "label": title, "at": detail])
+                    } else if action == "remove" {
+                        timeline.removeAll { $0["id"] as? String == value }
+                    } else { throw CocoaError(.fileWriteUnknown) }
+                    health["timeline"] = timeline
+                    guard writeJSON(health, file("health.json")) else { throw CocoaError(.fileWriteUnknown) }
+                }
+            } else {
+                if action == "add", !title.isEmpty, ["quick", "big3"].contains(section) {
+                    if section == "big3", rows.filter({ $0.section == "big3" }).count >= 3 {
+                        throw TaskError.prioritiesFull
+                    }
+                    rows.append(TaskRow(title, detail.isEmpty ? nil : detail, section: section))
+                } else if let i = rows.firstIndex(where: { $0.id.uuidString == value }) {
+                    if action == "tick" || action == "toggle" {
+                        rows[i].done = action == "toggle" ? !rows[i].done : checked
+                        if rows[i].notion_id != nil {
+                            rows[i].pending = true
+                        } else {
+                            rows[i].done_day = checked && !day.isEmpty ? day : nil
+                        }
+                    } else if action == "remove" { rows.remove(at: i) }
+                } else { throw CocoaError(.fileWriteUnknown) }
+                try PrivateJSON.save(encode(rows), to: url)
+            }
+        }
+
+        // Send only display fields. Credentials and remote page identifiers stay out of WebKit.
+        func items(_ section: String) -> [[String: Any]] {
+            rows.filter { ($0.section ?? "quick") == section }.map {
+                ["id": $0.id.uuidString, "title": $0.title, "done_when": $0.done_when ?? "",
+                 "done": $0.done, "done_day": $0.done_day ?? ""]
+            }
+        }
+        let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        var today: [String: Any] = ["big3": items("big3"), "quick": items("quick")]
+        if let modified { today["updated"] = ISO8601DateFormatter().string(from: modified) }
+        var result: [String: Any] = ["today": today, "health": health, "ticks": ticks,
+                                     "steps": NSNull(), "whoop": NSNull(), "sync": NSNull()]
+        for (key, name, fields) in [
+            ("whoop", "whoop.local.json", ["status", "checked", "recovery", "sleep_hours", "sleep_end", "strain", "steps"]),
+            ("sync", "sync.json", ["ran", "status"])
+        ] {
+            if let data = readJSON(file(name)) as? [String: Any] {
+                result[key] = data.filter { fields.contains($0.key) }
+            }
+        }
+        let steps = file("steps.txt")
+        if (try? PrivateJSON.prepare(steps)) != nil,
+           let text = try? String(contentsOf: steps, encoding: .utf8),
+           let count = Int(text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: "")),
+           count >= 0, let mod = try? steps.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate {
+            result["steps"] = ["value": count, "updated": mod.timeIntervalSince1970 * 1000]
+        }
+        return try JSONSerialization.data(withJSONObject: result, options: .sortedKeys)
     }
 }
 
@@ -133,6 +256,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     var dragTimer: Timer?
     var pageReady = false
 
+    private var lastPayload = ""
     let files = DispatchQueue(label: "com.focusbar.app.files", qos: .userInitiated)
     let store: TaskStore
     let page: URL?
@@ -144,7 +268,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         super.init()
     }
 
-    let preferencesURL = prefsFile
+    var preferencesURL: URL { store.file("prefs.json") }
 
     func applicationDidFinishLaunching(_ n: Notification) {
         files.async { [weak self] in
@@ -160,11 +284,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             screenName = p["screen"] as? String
             side = (p["side"] as? String) == "right" ? "right" : "left"
         }
-
     }
 
     private func launch(_ prefs: [String: Any]?) {
+        _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
         startWindowLayout(prefs)
+        watchFiles()
         buildPanel()
         buildStatusItem()
         updateActivity()
@@ -186,6 +311,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        if let watcher {
+            FSEventStreamStop(watcher)
+            FSEventStreamInvalidate(watcher)
+            FSEventStreamRelease(watcher)
+            self.watcher = nil
+        }
+        refresh?.cancel()
         isOpen = false
         updateActivity()
         invalidateLayout()
@@ -194,6 +326,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         restoreWindows()
         windowQueue.sync {}
         files.sync {}
+    }
+
+    private var watcher: FSEventStreamRef?
+    private var refresh: DispatchWorkItem?
+    private static let watched = Set(["tasks.json", "health.json", "ticks.json", "steps.txt",
+                                      "whoop.local.json", "sync.json"])
+
+    func watchFiles() {
+        var ctx = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(),
+                                       retain: nil, release: nil, copyDescription: nil)
+        let changed: FSEventStreamCallback = { _, info, count, raw, flags, _ in
+            guard let info else { return }
+            let owner = Unmanaged<AppDelegate>.fromOpaque(info).takeUnretainedValue()
+            guard owner.isOpen else { return }
+            let paths = raw.assumingMemoryBound(to: UnsafePointer<CChar>.self)
+            for i in 0..<count {
+                let name = URL(fileURLWithPath: String(cString: paths[i])).lastPathComponent
+                if flags[i] & UInt32(kFSEventStreamEventFlagMustScanSubDirs) != 0 || AppDelegate.watched.contains(name) {
+                    owner.refresh?.cancel()
+                    let job = DispatchWorkItem { [weak owner] in owner?.filesChanged() }
+                    owner.refresh = job
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: job)
+                    break
+                }
+            }
+        }
+        guard let stream = FSEventStreamCreate(nil, changed, &ctx, [store.directory.path] as CFArray,
+                    FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.35,
+                    FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents)) else { return }
+        FSEventStreamSetDispatchQueue(stream, .main)
+        FSEventStreamStart(stream)
+        watcher = stream
     }
 
     func targetScreen() -> NSScreen {
@@ -231,7 +395,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         panel.hasShadow = true
         panel.hidesOnDeactivate = false
         panel.isMovable = false
-        panel.becomesKeyOnlyIfNeeded = false
+        panel.becomesKeyOnlyIfNeeded = true
 
         let root = NSView(frame: panel.contentLayoutRect)
         root.autoresizingMask = [.width, .height]
@@ -260,6 +424,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     func loadPage() {
         pageReady = false
+        lastPayload = ""
         guard let page else { return }
         web.loadFileURL(page, allowingReadAccessTo: page)
     }
@@ -282,14 +447,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         filesChanged()
     }
 
-    func filesChanged(action: String = "read", value: String = "") {
-        guard pageReady, isOpen else { return }
+    func filesChanged(action: String = "read", value: String = "", section: String = "quick",
+                      detail: String = "", day: String = "", checked: Bool = false) {
+        guard pageReady, isOpen || action != "read" else { return }
         files.async { [store, weak self] in
             let payload: String
             let failure: String
             do {
-                payload = String(decoding: try store.update(action: action, value: value), as: UTF8.self)
+                payload = String(decoding: try store.update(action: action, value: value, section: section,
+                                                            detail: detail, day: day, checked: checked), as: UTF8.self)
                 failure = ""
+            } catch TaskError.prioritiesFull {
+                payload = ""
+                failure = "full"
             } catch is DecodingError {
                 payload = ""
                 failure = "invalid"
@@ -299,6 +469,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             }
             DispatchQueue.main.async {
                 guard let self, self.pageReady, self.allows(self.web.url, mainFrame: true) else { return }
+                if action == "read", !payload.isEmpty, self.lastPayload == payload { return }
+                self.lastPayload = payload
                 self.web.callAsyncJavaScript("render(payload, action, failure)",
                                              arguments: ["payload": payload, "action": action, "failure": failure],
                                              in: nil, in: .page, completionHandler: nil)
@@ -313,10 +485,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
               allows(web.url, mainFrame: true), let body = message.body as? [String: String],
               let action = body["action"] else { return }
         switch action {
-        case "tuck": toggle()
-        case "drag": beginDrag()
-        case "add", "remove", "toggle":
-            if let value = body["value"] { filesChanged(action: action, value: value) }
+        case "toggle": toggle()
+        case "dragStart": beginDrag()
+        case "add", "remove", "tick":
+            guard let value = body["value"], let section = body["section"] else { return }
+            filesChanged(action: action, value: value, section: section, detail: body["detail"] ?? "",
+                         day: body["day"] ?? "", checked: body["done"] == "true")
         default: break
         }
     }
@@ -327,7 +501,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         blur.isHidden = !isOpen
         blur.maskImage = maskImage(16, flatLeft: side == "left")
         panel.setFrame(frameFor(open: isOpen), display: true, animate: animate)
-        web.evaluateJavaScript("window.setOpen && window.setOpen(\(isOpen))")
+        web.evaluateJavaScript("window.setSide && window.setSide('\(side)'); window.setOpen && window.setOpen(\(isOpen))")
     }
 
     // MARK: status menu
@@ -368,7 +542,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         rebuildMenu()
     }
 
-    @objc func reload() { loadPage() }
+    @objc func reload() { if pageReady { filesChanged() } else { loadPage() } }
 
     @objc func flipSide() {
         invalidateLayout()
@@ -426,7 +600,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
     func axScreenRect() -> CGRect {
         let primaryH = NSScreen.screens[0].frame.height
-        let f = targetScreen().frame
+        let f = targetScreen().visibleFrame
         return CGRect(x: f.minX, y: primaryH - f.maxY, width: f.width, height: f.height)
     }
 
@@ -462,9 +636,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         nudgeTimer = nil
         frontChanged()
         guard isOpen else { return }
-        fallback = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.filesChanged() }
-        fallback?.tolerance = 2
-        guard AXIsProcessTrusted() else { return }
+        fallback = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in self?.filesChanged() }
+        fallback?.tolerance = 60
         let timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             self?.frontChanged()
         }

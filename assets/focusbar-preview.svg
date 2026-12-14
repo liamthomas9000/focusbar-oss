@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="title description" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="952" viewBox="0 0 1200 952" role="img" aria-labelledby="title description" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
   <title id="title">FocusBar on a Mac desktop</title>
-  <desc id="description">An illustrated left-docked checklist against a mountain lake at dusk. Review notes is complete. Ship v1.0 and Deep work block are still open.</desc>
+  <desc id="description">A sample FocusBar day with WHOOP Recovery, Sleep and Strain, Big 3, Quick Tasks and Health Tasks. A window moves aside when docked and returns when tucked.</desc>
   <defs>
-    <clipPath id="screen"><rect width="1200" height="600" rx="22"/></clipPath>
+    <clipPath id="screen"><rect width="1200" height="952" rx="22"/></clipPath>
     <linearGradient id="sky" x2="0" y2="1">
       <stop stop-color="#151d46"/>
       <stop offset=".37" stop-color="#56599c"/>
@@ -45,12 +45,34 @@
       <use xlink:href="#pine" transform="translate(53 14) scale(.82 .98)"/>
       <use xlink:href="#pine" transform="translate(61 29) scale(.64 .7)"/>
     </g>
-    <g id="cross" fill="none" stroke="#a5afb6" stroke-width="1.55" stroke-linecap="round">
-      <path d="M-3.4-3.4l6.8 6.8m0-6.8l-6.8 6.8"/>
+    <linearGradient id="beam" x2="1" y2="1">
+      <stop stop-color="#ffb547"/><stop offset=".45" stop-color="#ff6b9a"/><stop offset=".82" stop-color="#ff6b9a" stop-opacity="0"/>
+    </linearGradient>
+    <g id="grip">
+      <rect x="-6" y="-28" width="12" height="56" rx="6" fill="#484854" stroke="#656570"/>
+      <path d="M-3 -7h.01M3 -7h.01M-3 0h.01M3 0h.01M-3 7h.01M3 7h.01" stroke="#dddde2" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <circle id="check" r="8" fill="none" stroke="#86868e" stroke-width="1.5"/>
+    <g id="plus">
+      <rect width="21" height="19" rx="7" fill="#ffffff" fill-opacity=".06"/>
+      <path d="M7 9.5h7m-3.5-3.5v7" stroke="#eeeef2" stroke-width="1.6" stroke-linecap="round"/>
+    </g>
+    <g id="lights">
+      <circle r="6" fill="#ff605c"/><circle cx="21" r="6" fill="#ffbd44"/><circle cx="42" r="6" fill="#00ca4e"/>
+    </g>
+    <g id="doc">
+      <rect width="364" height="151" rx="12" fill="#232636" stroke="#66637a"/>
+      <path d="M0 33h364" stroke="#46475a"/>
+      <use xlink:href="#lights" transform="translate(16 17) scale(.71)"/>
+      <g fill="#e1e2f2">
+        <rect x="22" y="55" width="90" height="10" rx="5"/>
+        <path opacity=".36" d="M26 86h170m-170 17h195m-195 17h140" stroke="#d7d6ea" stroke-width="7" stroke-linecap="round"/>
+      </g>
     </g>
   </defs>
 
   <g clip-path="url(#screen)">
+    <g transform="translate(-468 0) scale(1.59)">
     <!-- Dusk over the lake -->
     <rect width="1200" height="420" fill="url(#sky)"/>
     <circle cx="850" cy="292" r="344" fill="url(#halo)"/>
@@ -119,6 +141,7 @@
       <use xlink:href="#pine" transform="translate(1191 227) scale(4.5 5.6)"/>
     </g>
 
+    </g>
     <!-- Menu bar -->
     <path d="M0 0h1200v46H0Z" fill="#101426" opacity=".8"/>
     <path d="M0 46h1200" stroke="#fff" stroke-opacity=".15"/>
@@ -147,38 +170,122 @@
       </g>
     </g>
 
-    <!-- 200-point sidebar -->
-    <rect x="270" y="52" width="95" height="542" rx="26" fill="#050814" opacity=".54" filter="url(#shadow)"/>
-    <g transform="translate(0 46) scale(1.8)" fill="#fafaf7" font-size="14">
-      <path d="M0 0h184q16 0 16 16v276q0 16-16 16H0Z" fill="url(#panel)"/>
-      <path d="M0 .4h184q15.6 0 15.6 16v275q0 16-15.6 16H0" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width=".8"/>
-      <g fill="#98a1aa">
-        <circle cx="14" cy="24" r="1.35"/><circle cx="19" cy="24" r="1.35"/>
-        <circle cx="14" cy="29" r="1.35"/><circle cx="19" cy="29" r="1.35"/>
-        <circle cx="14" cy="34" r="1.35"/><circle cx="19" cy="34" r="1.35"/>
+    <!-- A document window starts exactly at the outer edge of the dock. -->
+    <g transform="translate(250 103)">
+      <rect width="644" height="299" rx="17" y="8" fill="#14162e" opacity=".45" filter="url(#shadow)"/>
+      <rect width="644" height="299" rx="17" fill="#202132" fill-opacity=".96" stroke="#ffffff" stroke-opacity=".23"/>
+      <use xlink:href="#lights" x="25" y="24"/>
+      <text x="322" y="30" fill="#c6c6d6" font-size="16" font-weight="600" text-anchor="middle">Notes</text>
+      <path d="M0 48h644" stroke="#fff" stroke-opacity=".13"/>
+      <text x="47" y="114" fill="#fbf8ff" font-weight="700" font-size="32">Weekend plans</text>
+      <text x="47" y="152" fill="#b7b7cd" font-size="20">Take the early train to the lake.</text>
+      <g fill="none" stroke="#a9aec4" stroke-width="2">
+        <circle cx="58" cy="199" r="9"/><circle cx="58" cy="239" r="9"/>
       </g>
-      <text x="29" y="35" font-size="17" font-weight="600" letter-spacing="-.3">FocusBar</text>
-      <path d="M166 29h16m-11-5-5 5 5 5m6-10 5 5-5 5" stroke="#fafaf7" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-      <text x="12" y="69" fill="#bef2cc" font-size="12" font-weight="600">1 of 3 complete</text>
-      <rect x="12" y="77" width="176" height="5" rx="2.5" fill="#494b56"/>
-      <rect x="12" y="77" width="58.67" height="5" rx="2.5" fill="#bef2cc"/>
-      <rect x="12" y="97" width="176" height="34" rx="8" fill="#fff" fill-opacity=".09"/>
-      <text x="20" y="119" fill="#b3b4bd">Add a task</text>
-      <rect x="159" y="100" width="26" height="28" rx="6" fill="#bef2cc"/>
-      <path d="M167 114h10m-5-5v10" stroke="#163924" stroke-width="1.5" stroke-linecap="round"/>
-      <g fill="none" stroke="#adb6bc">
-        <circle cx="24.5" cy="166" r="7"/>
-        <circle cx="24.5" cy="208" r="7"/>
-        <circle cx="24.5" cy="250" r="7" fill="#25342e"/>
+      <g fill="#e0e0ec" font-size="20">
+        <text x="81" y="206">Check the trail map</text>
+        <text x="81" y="246">Pack a picnic</text>
       </g>
-      <circle cx="24.5" cy="250" r="4" fill="#bef2cc"/>
-      <text x="39" y="171">Ship v1.0</text>
-      <text x="39" y="213">Deep work block</text>
-      <text x="39" y="255" fill="#a5afb6" text-decoration="line-through">Review notes</text>
-      <use xlink:href="#cross" x="179" y="166"/>
-      <use xlink:href="#cross" x="179" y="208"/>
-      <use xlink:href="#cross" x="179" y="250"/>
-      <path d="M12 187h176M12 229h176M12 271h176" stroke="#fff" stroke-opacity=".09"/>
+    </g>
+    <!-- How the same window fills the available space. -->
+    <g transform="translate(310 631)">
+      <rect width="835" height="265" rx="24" fill="#101426" fill-opacity=".94" stroke="#fff" stroke-opacity=".24"/>
+      <g font-size="19" font-weight="600" fill="#f3f4fc">
+        <text x="34" y="44">Docked</text>
+        <text x="117" y="44" fill="#b7b9cc" font-weight="400">Windows move over</text>
+        <text x="436" y="44">Tucked</text>
+        <text x="517" y="44" fill="#b7b9cc" font-weight="400">Get the space back</text>
+      </g>
+      <g transform="translate(34 70)">
+        <rect width="364" height="159" rx="12" fill="#625b85"/>
+        <rect width="71" height="159" rx="10" fill="#303244"/>
+        <rect x="8" y="13" width="51" height="32" rx="5" stroke="url(#beam)" fill="#403642"/>
+        <path d="M14 24h23m-23 10h38M14 60h31m-31 13h36M14 94h34m-34 13h22" stroke="#ccc9d9" stroke-width="4" stroke-linecap="round"/>
+        <rect x="9" y="123" width="49" height="23" rx="5" fill="#305157"/>
+        <use xlink:href="#grip" transform="translate(66 80) scale(.58)"/>
+        <use xlink:href="#doc" transform="translate(72 4) scale(.80 1)"/>
+        <path d="M310 80h32m-10-10 10 10-10 10" fill="none" stroke="#ffb547" stroke-width="3" stroke-linecap="round"/>
+      </g>
+      <g transform="translate(436 74)">
+        <use xlink:href="#doc"/>
+        <use xlink:href="#grip" x="7" y="75"/>
+        <path d="M337 76h-32m10-10-10 10 10 10" fill="none" stroke="#3ee0a1" stroke-width="3" stroke-linecap="round"/>
+      </g>
+    </g>
+    <!-- 200-point sidebar, with illustrative readings -->
+    <g transform="translate(0 46) scale(1.25)" fill="#f5f5f7" font-size="13">
+      <path d="M0 0h184q16 0 16 16v693q0 16-16 16H0Z" fill="url(#panel)"/>
+      <use xlink:href="#grip" x="191" y="362"/>
+      <g font-weight="600">
+        <text x="12" y="30" fill="#c5c5cd">Mon 14 Jun</text><text x="176" y="30" text-anchor="end">09:41</text>
+      </g>
+      <g text-anchor="middle">
+        <g fill="#ffffff" fill-opacity=".065">
+          <rect x="12" y="44" width="51" height="47" rx="10"/><rect x="69" y="44" width="51" height="47" rx="10"/><rect x="126" y="44" width="50" height="47" rx="10"/>
+        </g>
+        <g font-size="14" font-weight="700">
+          <text x="37.5" y="64" fill="#3ee0a1">84%</text><text x="94.5" y="64">7.6h</text><text x="151" y="64">9.2</text>
+        </g>
+        <g font-size="9" fill="#c5c5cc">
+          <text x="37.5" y="82">Recovery</text><text x="94.5" y="82">Sleep</text><text x="151" y="82">Strain</text>
+        </g>
+      </g>
+      <text x="12" y="118" font-size="10" letter-spacing="1.4" font-weight="700" fill="#c8c8d0">BIG 3</text>
+      <text x="56" y="118" font-size="10" font-weight="700" fill="#ffb547">1/3</text>
+      <path d="M81 114H147" stroke="#fff" stroke-opacity=".12"/>
+      <use xlink:href="#plus" x="155" y="105"/>
+      <text x="12" y="383" font-size="10" letter-spacing="1.4" font-weight="700" fill="#c8c8d0">QUICK TASKS</text>
+      <text x="108" y="383" font-size="10" font-weight="700" fill="#ffb547">0/3</text>
+      <path d="M133 379H147" stroke="#fff" stroke-opacity=".12"/>
+      <use xlink:href="#plus" x="155" y="370"/>
+      <text x="12" y="506" font-size="10" letter-spacing="1.4" font-weight="700" fill="#c8c8d0">HEALTH TASKS</text>
+      <text x="123" y="506" font-size="10" font-weight="700" fill="#ffb547"></text>
+      <path d="M123 502H147" stroke="#fff" stroke-opacity=".12"/>
+      <use xlink:href="#plus" x="155" y="493"/>
+      <g opacity=".46">
+        <rect x="12" y="131" width="164" height="68" rx="14" fill="#ffffff" fill-opacity=".06"/>
+        <circle cx="29" cy="151" r="9" fill="#ffb547"/>
+        <path d="M25 151l3 3 5-6" fill="none" stroke="#15151c" stroke-width="2"/>
+        <text x="47" y="155" font-size="13.5" font-weight="600" text-decoration="line-through">Plan the week</text>
+        <text x="47" y="174" font-size="11"><tspan font-weight="700">Done when</tspan> the dates</text>
+        <text x="47" y="188" font-size="11">are set.</text>
+      </g>
+      <rect x="12" y="207" width="164" height="84" rx="14" fill="#353035" stroke="url(#beam)"/>
+      <use xlink:href="#check" x="29" y="227"/>
+      <text x="47" y="225" font-size="9.5" font-weight="800" letter-spacing="1" fill="#ffb547">NOW</text>
+      <text x="47" y="244" font-size="13.5" font-weight="650">Finish the draft</text>
+      <text x="47" y="263" font-size="11" fill="#c5c5cb"><tspan font-weight="700">Done when</tspan> the last</text>
+      <text x="47" y="277" font-size="11" fill="#c5c5cb">section is written.</text>
+      <rect x="12" y="299" width="164" height="64" rx="14" fill="#fff" fill-opacity=".06"/>
+      <use xlink:href="#check" x="29" y="319"/>
+      <text x="47" y="323" font-size="13.5" font-weight="650">Read a chapter</text>
+      <text x="47" y="341" font-size="11" fill="#c5c5cb"><tspan font-weight="700">Done when</tspan> one idea</text>
+      <text x="47" y="355" font-size="11" fill="#c5c5cb">is in your notes.</text>
+      <g font-size="12.5">
+        <use xlink:href="#check" transform="translate(23 407) scale(.84)"/>
+        <text x="35" y="411">Reply to a message</text>
+        <use xlink:href="#check" transform="translate(23 434) scale(.84)"/>
+        <text x="35" y="438">Water the plants</text>
+        <use xlink:href="#check" transform="translate(23 461) scale(.84)"/>
+        <text x="35" y="465">Pick up groceries</text>
+      </g>
+      <rect x="12" y="519" width="164" height="67" rx="12" fill="#243335"/>
+      <text x="22" y="537" font-size="9.5" font-weight="800" letter-spacing="1" fill="#3ee0a1">NEXT</text>
+      <use xlink:href="#check" x="32" y="555"/>
+      <text x="50" y="557" font-weight="650" font-size="14">Stretch</text>
+      <text x="50" y="575" fill="#c5c5cb" font-size="12">10:00 · in 19m</text>
+      <g font-size="11.5" fill="#c5c5cb">
+        <use xlink:href="#check" transform="translate(21 601) scale(.73)"/>
+        <text x="34" y="605">Take a walk</text><text x="142" y="605">12:30</text>
+        <use xlink:href="#check" transform="translate(21 624) scale(.73)"/>
+        <text x="34" y="628">Screen break</text><text x="142" y="628">16:00</text>
+      </g>
+      <rect x="14" y="640" width="121" height="18" rx="9" fill="#fff" fill-opacity=".07"/>
+      <text x="22" y="653" font-size="10.5" font-weight="600" fill="#c5c5cb">Full day ▸ 1/5 ticked</text>
+      <circle cx="27" cy="683" r="12" stroke="#41414d" stroke-width="4" fill="none"/>
+      <circle cx="27" cy="683" r="12" stroke="#ffb547" stroke-width="4" stroke-dasharray="30 76" transform="rotate(-90 27 683)" stroke-linecap="round" fill="none"/>
+      <text x="50" y="682" font-size="12" font-weight="600"><tspan font-size="14">3,200</tspan> of 8,000 steps</text>
+      <text x="50" y="697" font-size="10" fill="#abadb9">WHOOP · just now</text>
     </g>
   </g>
 </svg>
